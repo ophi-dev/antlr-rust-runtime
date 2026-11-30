@@ -61,6 +61,9 @@ cargo = { level = "warn", priority = -4 }
 nursery = { level = "warn", priority = -3 }
 pedantic = { level = "warn", priority = -2 }
 perf = { level = "warn", priority = -1 }
+# Clippy 1.100 suggests `assert_eq!(xs, [])` / `assert_ne!(xs, [])`, including
+# typed empty arrays that are worse than `is_empty()`.
+assert_is_empty = "allow"
 cast_possible_truncation = "allow"
 cast_precision_loss = "allow"
 char_lit_as_u8 = "allow"
