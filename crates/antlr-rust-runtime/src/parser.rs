@@ -4870,18 +4870,14 @@ struct FastRecognizeKey {
 
 impl PartialEq for FastRecognizeKey {
     fn eq(&self, other: &Self) -> bool {
-        if self.state_number != other.state_number
-            || self.stop_state != other.stop_state
-            || self.index != other.index
-            || self.rule_start_index != other.rule_start_index
-            || self.decision_start_index != other.decision_start_index
-            || self.precedence != other.precedence
-            || self.recovery_state != other.recovery_state
-            || self.recovery_symbols_id != other.recovery_symbols_id
-        {
-            return false;
-        }
-        true
+        self.state_number == other.state_number
+            && self.stop_state == other.stop_state
+            && self.index == other.index
+            && self.rule_start_index == other.rule_start_index
+            && self.decision_start_index == other.decision_start_index
+            && self.precedence == other.precedence
+            && self.recovery_state == other.recovery_state
+            && self.recovery_symbols_id == other.recovery_symbols_id
     }
 }
 

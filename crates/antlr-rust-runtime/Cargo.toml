@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 description = "High performance Rust runtime and target support for ANTLR v4 generated parsers"
 repository.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/antlr-rust-runtime"
 readme = "../../README.md"
 license.workspace = true
