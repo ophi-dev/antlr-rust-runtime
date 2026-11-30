@@ -1163,6 +1163,110 @@ mod tests {
         }
     }
 
+    const REF_COMMANDS_GRAMMAR: &str = r#"
+lexer grammar RefCommands;
+
+tokens { X }
+
+B : A 'b' ;
+A : [a] -> type(X) ;
+
+D : C 'd' ;
+C : [c] -> type(X), channel(HIDDEN) ;
+
+F : E 'f' ;
+fragment E : 'e' -> skip ;
+
+H : G 'h' ;
+fragment G : 'g' -> pushMode(M) ;
+
+WORD : 'w' ;
+SEP  : ' ' -> skip ;
+
+mode M;
+
+M_WORD : 'w' ;
+M_SEP  : ' ' -> skip ;
+"#;
+
+    /// Issue #376: a referenced rule with no token type of its own (a fragment,
+    /// or a rule whose commands are `type` / `more`) must not execute those
+    /// commands when another rule accepts the token.
+    #[test]
+    fn referenced_rules_without_token_type_do_not_execute_commands() {
+        let directory = std::env::temp_dir().join("antlr-rust-issue-376");
+        std::fs::create_dir_all(&directory).expect("issue 376 scratch dir");
+        let grammar_path = directory.join("RefCommands.g4");
+        std::fs::write(&grammar_path, REF_COMMANDS_GRAMMAR).expect("issue 376 grammar");
+        let compilation = compile(LoadOptions {
+            roots: vec![grammar_path],
+            library_directories: Vec::new(),
+        })
+        .expect("RefCommands should compile");
+        let lexer = lexer_named(&compilation, "RefCommands");
+        let token = |name: &str| {
+            i32::try_from(
+                lexer
+                    .semantic
+                    .recognizer
+                    .symbolic_names
+                    .iter()
+                    .position(|candidate| candidate.as_deref() == Some(name))
+                    .unwrap_or_else(|| panic!("missing token {name}")),
+            )
+            .expect("token type fits")
+        };
+        let hidden = i32::try_from(
+            lexer
+                .semantic
+                .recognizer
+                .channel_names
+                .iter()
+                .position(|candidate| candidate.as_deref() == Some("HIDDEN"))
+                .expect("HIDDEN channel"),
+        )
+        .expect("channel fits");
+        let expected = [
+            (token("B"), 0, 0, 1, "ab"),
+            (token("D"), 0, 3, 4, "cd"),
+            (token("F"), 0, 6, 7, "ef"),
+            (token("H"), 0, 9, 10, "gh"),
+            (token("WORD"), 0, 12, 12, "w"),
+        ];
+        for strategy in [
+            LexerStrategy::Interpreted,
+            LexerStrategy::Compiled(&lexer.dfa),
+        ] {
+            let observed = lexer_stream(lexer, "ab cd ef gh w", strategy);
+            let tokens = observed
+                .tokens
+                .iter()
+                .filter(|token| token.token_type != TOKEN_EOF)
+                .map(|token| {
+                    (
+                        token.token_type,
+                        token.channel,
+                        token.start,
+                        token.stop,
+                        token.text.as_str(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(tokens, expected, "leaked a referenced-rule command");
+            assert_eq!(observed.errors, []);
+            assert_eq!(observed.final_mode, 0);
+            assert_eq!(observed.mode_stack, Vec::<i32>::new());
+        }
+        let alone = lexer_stream(lexer, "a", LexerStrategy::Interpreted);
+        assert_eq!(alone.tokens[0].token_type, token("X"));
+        assert_eq!(alone.tokens[0].channel, 0);
+        assert_eq!(alone.tokens[0].text, "a");
+        let hidden_ref = lexer_stream(lexer, "c", LexerStrategy::Interpreted);
+        assert_eq!(hidden_ref.tokens[0].token_type, token("X"));
+        assert_eq!(hidden_ref.tokens[0].channel, hidden);
+        assert_eq!(hidden_ref.tokens[0].text, "c");
+    }
+
     fn assert_lexer_strategies_match(compiled: &super::super::lexer::CompiledLexer, input: &str) {
         let interpreted = lexer_stream(compiled, input, LexerStrategy::Interpreted);
         let accelerated = lexer_stream(compiled, input, LexerStrategy::Compiled(&compiled.dfa));

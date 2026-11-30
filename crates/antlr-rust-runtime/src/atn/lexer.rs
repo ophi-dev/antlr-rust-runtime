@@ -925,7 +925,7 @@ where
             .unwrap_or(INVALID_TOKEN_TYPE);
         lexer.set_type(token_type);
         for trace in accept.actions {
-            if !lexer_action_belongs_to_accept(atn, accept.rule_index, trace.rule_index) {
+            if !lexer_action_belongs_to_accept(accept.rule_index, trace.rule_index) {
                 continue;
             }
             if let Some(action) = atn.lexer_actions().get(trace.action_index) {
@@ -982,25 +982,14 @@ where
     }
 }
 
-/// Reports whether a custom lexer action should fire for the accepted token.
+/// Reports whether a lexer action should fire for the accepted token.
 ///
-/// ANTLR treats token-rule references inside another token rule like inlined
-/// matching logic for action ownership: the referenced token rule can help match
-/// text, but its embedded action does not run unless that rule itself accepts
-/// the token. Fragment-rule actions remain eligible because fragments have no
-/// token type of their own.
-pub(super) fn lexer_action_belongs_to_accept(
-    atn: &LexerAtn,
-    accept_rule: usize,
-    action_rule: usize,
-) -> bool {
+/// ANTLR executes only the commands and embedded actions of the rule that
+/// accepted the token. A referenced rule can contribute matched text, but its
+/// commands do not run — including fragment rules and rules with no token type
+/// of their own (`type(...)` or `more`).
+pub(super) const fn lexer_action_belongs_to_accept(accept_rule: usize, action_rule: usize) -> bool {
     action_rule == accept_rule
-        || atn
-            .rule_to_token_type()
-            .get(action_rule)
-            .copied()
-            .unwrap_or(INVALID_TOKEN_TYPE)
-            == INVALID_TOKEN_TYPE
 }
 
 /// Simulates all lexer paths reachable from the current mode start state and
@@ -2019,7 +2008,7 @@ fn close_config<C, P>(
                         rule_index: *rule_index,
                     };
                     let keep = next.alt_rule_index().is_none_or(|accept_rule| {
-                        lexer_action_belongs_to_accept(atn, accept_rule, *rule_index)
+                        lexer_action_belongs_to_accept(accept_rule, *rule_index)
                     });
                     if keep {
                         append_lexer_action_trace(atn, &mut next.actions, trace);
@@ -2311,7 +2300,9 @@ mod tests {
     use crate::errors::{ErrorListener, SyntaxErrorEvent};
     use crate::lexer::LexerDfaStats;
     use crate::recognizer::{Recognizer, RecognizerData};
-    use crate::token::{DEFAULT_CHANNEL, HIDDEN_CHANNEL, TOKEN_EOF, Token, TokenStore, TokenView};
+    use crate::token::{
+        DEFAULT_CHANNEL, HIDDEN_CHANNEL, TOKEN_EOF, Token, TokenId, TokenStore, TokenView,
+    };
     use crate::vocabulary::Vocabulary;
 
     #[derive(Debug)]
@@ -4094,5 +4085,330 @@ mod tests {
         assert_eq!(token.start, 0);
         assert_eq!(token.stop, 1);
         assert_eq!(token.text, "ab");
+    }
+
+    #[test]
+    fn referenced_rule_actions_require_the_accepting_rule() {
+        assert!(lexer_action_belongs_to_accept(3, 3));
+        assert!(!lexer_action_belongs_to_accept(3, 1));
+    }
+
+    /// Issue #376: commands of a referenced rule that has no token type of its
+    /// own must not run. That covers fragment rules and non-fragment rules
+    /// whose only commands are `type(...)` or `more`.
+    #[test]
+    fn referenced_typeless_rule_commands_do_not_apply_to_the_outer_token() {
+        let atn = referenced_command_atn();
+        let input = "ab cd ef gh w qp sr";
+        let expected = [
+            (2, 0, "ab"),
+            (3, 0, "cd"),
+            (4, 0, "ef"),
+            (5, 0, "gh"),
+            (6, 0, "w"),
+            (10, 1, "qp"),
+            (11, 0, "sr"),
+        ];
+        for strategy in [
+            CommandStrategy::Interpreted,
+            CommandStrategy::Cached,
+            CommandStrategy::Compiled,
+        ] {
+            let observed = lex_command_tokens(&atn, input, strategy);
+            assert_eq!(
+                observed.tokens,
+                owned_tokens(&expected),
+                "{strategy:?} leaked a referenced-rule command"
+            );
+            assert_eq!(observed.mode, 0, "{strategy:?}");
+            assert_eq!(observed.mode_stack, Vec::<i32>::new(), "{strategy:?}");
+        }
+        assert_eq!(
+            lex_command_tokens(&atn, "a", CommandStrategy::Interpreted).tokens,
+            owned_tokens(&[(1, 0, "a")])
+        );
+        assert_eq!(
+            lex_command_tokens(&atn, "c", CommandStrategy::Interpreted).tokens,
+            owned_tokens(&[(1, 1, "c")])
+        );
+        assert_eq!(
+            lex_command_tokens(&atn, "q", CommandStrategy::Interpreted).tokens,
+            owned_tokens(&[(1, 0, "q")])
+        );
+        assert_eq!(
+            lex_command_tokens(&atn, "s", CommandStrategy::Interpreted).tokens,
+            owned_tokens(&[(12, 1, "s")])
+        );
+    }
+
+    fn owned_tokens(tokens: &[(i32, i32, &str)]) -> Vec<(i32, i32, String)> {
+        tokens
+            .iter()
+            .map(|(token_type, channel, text)| (*token_type, *channel, (*text).to_owned()))
+            .collect()
+    }
+
+    fn referenced_command_atn() -> LexerAtn {
+        // Non-fragment rules stay reachable from their mode. Fragments are not
+        // linked from a mode start, matching the generator.
+        let specs = command_specs();
+        let mut atn = LexerAtn::new(12);
+        let mut actions = Vec::new();
+        let mut starts = Vec::new();
+        let mut stops = Vec::new();
+        for (rule_index, _) in specs.iter().enumerate() {
+            starts.push(push_command_state(
+                &mut atn,
+                AtnStateKind::RuleStart,
+                Some(rule_index),
+            ));
+        }
+        for (rule_index, spec) in specs.iter().enumerate() {
+            let mut cursor = starts[rule_index];
+            for step in &spec.steps {
+                let next = push_command_state(&mut atn, AtnStateKind::Basic, Some(rule_index));
+                let transition = match step {
+                    CommandStep::Atom(symbol) => LexerTransition::Atom {
+                        target: next,
+                        label: u32::from(*symbol).cast_signed(),
+                    },
+                    CommandStep::Call(target) => LexerTransition::Rule {
+                        target: starts[*target],
+                        rule_index: *target,
+                        follow_state: next,
+                        precedence: 0,
+                        tail_call: false,
+                    },
+                    CommandStep::Action(action) => {
+                        let action_index = actions.len();
+                        actions.push(action.clone());
+                        LexerTransition::Action {
+                            target: next,
+                            rule_index,
+                            action_index: Some(action_index),
+                            context_dependent: false,
+                        }
+                    }
+                };
+                atn.state_mut(cursor)
+                    .expect("command source")
+                    .add_transition(transition);
+                cursor = next;
+            }
+            let stop = push_command_state(&mut atn, AtnStateKind::RuleStop, Some(rule_index));
+            atn.state_mut(cursor)
+                .expect("command tail")
+                .add_transition(LexerTransition::Epsilon { target: stop });
+            stops.push(stop);
+        }
+        for mode in 0..2 {
+            let start = push_command_state(&mut atn, AtnStateKind::TokenStart, None);
+            atn.add_mode_start_state(start);
+            atn.add_decision_state(start);
+            for (rule_index, spec) in specs.iter().enumerate() {
+                if spec.mode == Some(mode) {
+                    atn.state_mut(start).expect("mode start").add_transition(
+                        LexerTransition::Epsilon {
+                            target: starts[rule_index],
+                        },
+                    );
+                }
+            }
+        }
+        atn.set_rule_to_start_state(starts);
+        atn.set_rule_to_stop_state(stops);
+        atn.set_rule_to_token_type(specs.iter().map(|spec| spec.token_type).collect());
+        atn.set_lexer_actions(actions);
+        atn.identify_tail_calls();
+        atn
+    }
+
+    fn command_specs() -> [CommandSpec; 16] {
+        [
+            command_spec(2, Some(0), &[command_call(1), command_atom('b')]),
+            command_spec(
+                0,
+                Some(0),
+                &[command_atom('a'), command_action(LexerAction::Type(1))],
+            ),
+            command_spec(3, Some(0), &[command_call(3), command_atom('d')]),
+            command_spec(
+                0,
+                Some(0),
+                &[
+                    command_atom('c'),
+                    command_action(LexerAction::Type(1)),
+                    command_action(LexerAction::Channel(1)),
+                ],
+            ),
+            command_spec(4, Some(0), &[command_call(5), command_atom('f')]),
+            command_spec(
+                0,
+                None,
+                &[command_atom('e'), command_action(LexerAction::Skip)],
+            ),
+            command_spec(5, Some(0), &[command_call(7), command_atom('h')]),
+            command_spec(
+                0,
+                None,
+                &[command_atom('g'), command_action(LexerAction::PushMode(1))],
+            ),
+            command_spec(6, Some(0), &[command_atom('w')]),
+            command_spec(
+                7,
+                Some(0),
+                &[command_atom(' '), command_action(LexerAction::Skip)],
+            ),
+            command_spec(8, Some(1), &[command_atom('w')]),
+            command_spec(
+                9,
+                Some(1),
+                &[command_atom(' '), command_action(LexerAction::Skip)],
+            ),
+            command_spec(
+                10,
+                Some(0),
+                &[
+                    command_call(13),
+                    command_atom('p'),
+                    command_action(LexerAction::Channel(1)),
+                ],
+            ),
+            command_spec(
+                0,
+                Some(0),
+                &[command_atom('q'), command_action(LexerAction::Type(1))],
+            ),
+            command_spec(11, Some(0), &[command_call(15), command_atom('r')]),
+            command_spec(
+                12,
+                Some(0),
+                &[command_atom('s'), command_action(LexerAction::Channel(1))],
+            ),
+        ]
+    }
+
+    struct CommandSpec {
+        token_type: i32,
+        mode: Option<usize>,
+        steps: Vec<CommandStep>,
+    }
+
+    #[derive(Clone)]
+    enum CommandStep {
+        Atom(char),
+        Call(usize),
+        Action(LexerAction),
+    }
+
+    fn command_spec(token_type: i32, mode: Option<usize>, steps: &[CommandStep]) -> CommandSpec {
+        CommandSpec {
+            token_type,
+            mode,
+            steps: steps.to_vec(),
+        }
+    }
+
+    fn command_atom(symbol: char) -> CommandStep {
+        CommandStep::Atom(symbol)
+    }
+
+    fn command_call(rule_index: usize) -> CommandStep {
+        CommandStep::Call(rule_index)
+    }
+
+    fn command_action(action: LexerAction) -> CommandStep {
+        CommandStep::Action(action)
+    }
+
+    fn push_command_state(
+        atn: &mut LexerAtn,
+        kind: AtnStateKind,
+        rule_index: Option<usize>,
+    ) -> usize {
+        let number = atn.states().len();
+        let mut state = LexerAtnState::new(number, kind);
+        if let Some(rule_index) = rule_index {
+            state = state.with_rule_index(rule_index);
+        }
+        atn.add_state(state)
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum CommandStrategy {
+        Interpreted,
+        Cached,
+        Compiled,
+    }
+
+    struct CommandLex {
+        tokens: Vec<(i32, i32, String)>,
+        mode: i32,
+        mode_stack: Vec<i32>,
+    }
+
+    fn lex_command_tokens(atn: &LexerAtn, input: &str, strategy: CommandStrategy) -> CommandLex {
+        let data = RecognizerData::new(
+            "RefCommands",
+            Vocabulary::new([None::<&str>; 13], [None::<&str>; 13], [None::<&str>; 13]),
+        );
+        let mut lexer = BaseLexer::new(InputStream::new(input), data);
+        let compiled = CompiledLexerDfa::compile(atn);
+        if matches!(strategy, CommandStrategy::Cached) {
+            let mut store = TokenStore::new(lexer.source_text(), lexer.source_name());
+            let mut sink = TokenSink::new(&mut store);
+            let _ = drain_command_tokens(&mut lexer, &mut sink, atn, &compiled, strategy);
+            lexer.reset();
+        }
+        let mut store = TokenStore::new(lexer.source_text(), lexer.source_name());
+        let mut sink = TokenSink::new(&mut store);
+        let ids = drain_command_tokens(&mut lexer, &mut sink, atn, &compiled, strategy);
+        let tokens = ids
+            .into_iter()
+            .map(|id| {
+                let token = sink.view(id).expect("command token should exist");
+                (
+                    token.token_type(),
+                    token.channel(),
+                    token.text_or_empty().to_owned(),
+                )
+            })
+            .collect();
+        let mode = lexer.mode();
+        let mut mode_stack = Vec::new();
+        while let Some(popped) = lexer.pop_mode() {
+            mode_stack.push(popped);
+        }
+        CommandLex {
+            tokens,
+            mode,
+            mode_stack,
+        }
+    }
+
+    fn drain_command_tokens(
+        lexer: &mut BaseLexer<InputStream>,
+        sink: &mut TokenSink<'_>,
+        atn: &LexerAtn,
+        compiled: &CompiledLexerDfa,
+        strategy: CommandStrategy,
+    ) -> Vec<TokenId> {
+        let mut ids = Vec::new();
+        loop {
+            let id = match strategy {
+                CommandStrategy::Interpreted => {
+                    next_token_with_hooks(lexer, sink, atn, |_, _| {}, |_, _| true, |_, _, _| {})
+                }
+                CommandStrategy::Cached => next_token(lexer, sink, atn),
+                CommandStrategy::Compiled => next_token_compiled(lexer, sink, atn, compiled),
+            }
+            .expect("command input should lex");
+            let token_type = sink.view(id).expect("command token").token_type();
+            if token_type == TOKEN_EOF {
+                break;
+            }
+            ids.push(id);
+        }
+        ids
     }
 }
