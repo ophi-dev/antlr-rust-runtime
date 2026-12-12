@@ -1,0 +1,2 @@
+warning(158): RefCommands.g4:10:20: fragment rule E contains an action or command which can never be executed
+warning(158): RefCommands.g4:0:: fragment rule G contains an action or command which can never be executed

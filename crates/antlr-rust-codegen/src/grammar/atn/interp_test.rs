@@ -1172,8 +1172,7 @@ mod tests {
     #[test]
     #[allow(clippy::disallowed_methods)] // insta assertion macros unwrap internal I/O.
     fn referenced_rule_commands_are_ignored() {
-        let compilation = compile_lexer_fixture("lexer-reference-commands", "RefCommands")
-            .expect("RefCommands should compile");
+        let compilation = assert_lexer_fixture("lexer-reference-commands", "RefCommands");
         let lexer = lexer_named(&compilation, "RefCommands");
         let observe = |input: &str| {
             let stream = lexer_stream(lexer, input, LexerStrategy::Interpreted);
