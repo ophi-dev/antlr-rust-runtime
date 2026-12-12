@@ -925,7 +925,7 @@ where
             .unwrap_or(INVALID_TOKEN_TYPE);
         lexer.set_type(token_type);
         for trace in accept.actions {
-            if !lexer_action_belongs_to_accept(atn, accept.rule_index, trace.rule_index) {
+            if !lexer_action_belongs_to_accept(accept.rule_index, trace.rule_index) {
                 continue;
             }
             if let Some(action) = atn.lexer_actions().get(trace.action_index) {
@@ -982,25 +982,10 @@ where
     }
 }
 
-/// Reports whether a custom lexer action should fire for the accepted token.
-///
-/// ANTLR treats token-rule references inside another token rule like inlined
-/// matching logic for action ownership: the referenced token rule can help match
-/// text, but its embedded action does not run unless that rule itself accepts
-/// the token. Fragment-rule actions remain eligible because fragments have no
-/// token type of their own.
-pub(super) fn lexer_action_belongs_to_accept(
-    atn: &LexerAtn,
-    accept_rule: usize,
-    action_rule: usize,
-) -> bool {
+/// A referenced rule contributes text but never owns the outer token's
+/// actions, even if it has no token type (fragments, `type`, or `more`).
+const fn lexer_action_belongs_to_accept(accept_rule: usize, action_rule: usize) -> bool {
     action_rule == accept_rule
-        || atn
-            .rule_to_token_type()
-            .get(action_rule)
-            .copied()
-            .unwrap_or(INVALID_TOKEN_TYPE)
-            == INVALID_TOKEN_TYPE
 }
 
 /// Simulates all lexer paths reachable from the current mode start state and
@@ -2012,14 +1997,19 @@ fn close_config<C, P>(
                 let mut next = config.clone();
                 set_config_state(atn, &mut next, *target);
                 next.passed_non_greedy |= state.non_greedy;
-                if let Some(action_index) = action_index {
+                // Like ANTLR's LexerATNSimulator, record actions only on a
+                // path with no caller. Recursive calls share the outer rule
+                // index, so checking ownership at dispatch alone is insufficient.
+                if let Some(action_index) = action_index
+                    && contexts.has_empty_path(config.context)
+                {
                     let trace = LexerActionTrace {
                         action_index: *action_index,
                         position: config.position,
                         rule_index: *rule_index,
                     };
                     let keep = next.alt_rule_index().is_none_or(|accept_rule| {
-                        lexer_action_belongs_to_accept(atn, accept_rule, *rule_index)
+                        lexer_action_belongs_to_accept(accept_rule, *rule_index)
                     });
                     if keep {
                         append_lexer_action_trace(atn, &mut next.actions, trace);
@@ -4094,5 +4084,11 @@ mod tests {
         assert_eq!(token.start, 0);
         assert_eq!(token.stop, 1);
         assert_eq!(token.text, "ab");
+    }
+
+    #[test]
+    fn referenced_rule_actions_require_the_accepting_rule() {
+        assert!(lexer_action_belongs_to_accept(3, 3));
+        assert!(!lexer_action_belongs_to_accept(3, 1));
     }
 }
