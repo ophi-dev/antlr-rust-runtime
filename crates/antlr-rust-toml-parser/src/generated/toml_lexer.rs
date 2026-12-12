@@ -176,7 +176,7 @@ fn atn() -> &'static LexerAtn {
     })
 }
 
-static LEXER_DFA_DATA: &str = "QVI0QgEBuJgBh4jh4gQEAB6gAbsBwgIAAP//A/////8PAQD//wMAAgD//wMBAwD//wP/////DwQB//8D/////w8FAv//AwIGA///A/////8PBwD//wMDCAD/\
+static LEXER_DFA_DATA: &str = "QVI0QgEBuJgBiIjh4gQEAB6gAbsBwgIAAP//A/////8PAQD//wMAAgD//wMBAwD//wP/////DwQB//8D/////w8FAv//AwIGA///A/////8PBwD//wMDCAD/\
     /wMEBwD//wMFBwD//wMGCQD//wMHCgD//wMIBwD//wMJCwD//wP/////DwcA//8DCgcA//8DCwcA//8DDAwA//8D/////w8NAP//A/////8PDgD//wP/////\
     Dw8A//8D/////w8QAP//A/////8PEQD//wP/////DxIA//8D/////w8OAP//A/////8PEwD//wP/////DxQA//8D/////w8VAP//A/////8PDgD//wP/////\
     DxYA//8D/////w8XAP//Aw0YBP//A/////8PGQX//wP/////DxoA//8D/////w8bAP//Aw4cAP//Aw8HAP//AxAdAP//A/////8PHgD//wP/////Dx8A//8D\

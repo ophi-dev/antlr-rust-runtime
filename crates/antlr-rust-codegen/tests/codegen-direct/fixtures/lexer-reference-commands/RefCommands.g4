@@ -20,6 +20,7 @@ S : [s] -> channel(HIDDEN) ;
 T : U 't' ;
 U : [u] -> more ;
 NEST : '(' NEST? ')' -> pushMode(M) ;
+AMBIG : 'i'+ (AMBIG 'j')? -> pushMode(M) ;
 
 mode M;
 M_WORD : 'w' ;

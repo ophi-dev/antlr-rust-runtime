@@ -1195,7 +1195,13 @@ mod tests {
             assert!(stream.mode_stack.is_empty());
         }
         let recursive = observe("((()))w");
-        insta::assert_debug_snapshot!("referenced_rule_commands", (outer, direct, recursive));
+        // The loop can reach the same state in outer and recursive calls.
+        let ambiguous = observe("iiijw");
+        assert_eq!(ambiguous.mode_stack, recursive.mode_stack);
+        insta::assert_debug_snapshot!(
+            "referenced_rule_commands",
+            (outer, direct, recursive, ambiguous)
+        );
     }
 
     fn assert_lexer_strategies_match(compiled: &super::super::lexer::CompiledLexer, input: &str) {

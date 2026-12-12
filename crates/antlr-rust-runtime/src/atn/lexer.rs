@@ -79,6 +79,9 @@ impl LexerConfig {
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct LexerConfigKey {
+    // Only the outer invocation records actions. Never merge its empty
+    // context with a recursive call at the same state and input position.
+    outermost: bool,
     state: usize,
     position: usize,
     actions: LexerActionTraceList,
@@ -90,6 +93,7 @@ struct LexerConfigKey {
 impl From<&LexerConfig> for LexerConfigKey {
     fn from(config: &LexerConfig) -> Self {
         Self {
+            outermost: config.context == EMPTY_LEXER_CONTEXT,
             state: config.state,
             position: config.position,
             actions: config.actions.clone(),
@@ -167,7 +171,7 @@ where
 
 /// Ordered lexer configurations with graph-structured caller contexts.
 ///
-/// Configurations which differ only by their caller path are behaviorally
+/// Nested configurations which differ only by their caller path are behaviorally
 /// equivalent until a rule stop pops that path, so retaining one config with
 /// the union of those paths avoids materializing every concrete call stack.
 #[derive(Debug, Default)]

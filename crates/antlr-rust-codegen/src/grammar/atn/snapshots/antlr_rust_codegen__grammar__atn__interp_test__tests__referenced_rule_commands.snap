@@ -1,6 +1,6 @@
 ---
 source: crates/antlr-rust-codegen/src/grammar/atn/interp_test.rs
-expression: "(outer, direct, recursive)"
+expression: "(outer, direct, recursive, ambiguous)"
 ---
 (
     LexerStreamSnapshot {
@@ -260,7 +260,7 @@ expression: "(outer, direct, recursive)"
                 text: "((()))",
             },
             LexerTokenSnapshot {
-                token_type: 13,
+                token_type: 14,
                 channel: 0,
                 start: 6,
                 stop: 6,
@@ -287,6 +287,60 @@ expression: "(outer, direct, recursive)"
                 ),
                 line: 1,
                 column: 7,
+                text: "<EOF>",
+            },
+        ],
+        errors: [],
+        final_mode: 1,
+        mode_stack: [
+            0,
+        ],
+    },
+    LexerStreamSnapshot {
+        tokens: [
+            LexerTokenSnapshot {
+                token_type: 13,
+                channel: 0,
+                start: 0,
+                stop: 3,
+                byte_start: Some(
+                    0,
+                ),
+                byte_stop: Some(
+                    4,
+                ),
+                line: 1,
+                column: 0,
+                text: "iiij",
+            },
+            LexerTokenSnapshot {
+                token_type: 14,
+                channel: 0,
+                start: 4,
+                stop: 4,
+                byte_start: Some(
+                    4,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 4,
+                text: "w",
+            },
+            LexerTokenSnapshot {
+                token_type: -1,
+                channel: 0,
+                start: 5,
+                stop: 4,
+                byte_start: Some(
+                    5,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 5,
                 text: "<EOF>",
             },
         ],
