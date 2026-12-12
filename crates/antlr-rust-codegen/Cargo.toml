@@ -3,7 +3,6 @@ categories             = ["development-tools::build-utils", "parser-implementati
 description            = "ANTLR v4 grammar compiler and Rust source generator"
 documentation          = "https://docs.rs/antlr-rust-codegen"
 edition.workspace      = true
-homepage.workspace     = true
 include                = ["/Cargo.toml", "/README.md", "/src/**"]
 keywords               = ["antlr", "antlr4", "codegen", "lexer", "parser"]
 license.workspace      = true

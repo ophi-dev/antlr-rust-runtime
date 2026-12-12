@@ -1,0 +1,353 @@
+---
+source: crates/antlr-rust-codegen/src/grammar/atn/interp_test.rs
+expression: "(outer, direct, recursive, ambiguous)"
+---
+(
+    LexerStreamSnapshot {
+        tokens: [
+            LexerTokenSnapshot {
+                token_type: 2,
+                channel: 0,
+                start: 0,
+                stop: 1,
+                byte_start: Some(
+                    0,
+                ),
+                byte_stop: Some(
+                    2,
+                ),
+                line: 1,
+                column: 0,
+                text: "ab",
+            },
+            LexerTokenSnapshot {
+                token_type: 3,
+                channel: 0,
+                start: 3,
+                stop: 4,
+                byte_start: Some(
+                    3,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 3,
+                text: "cd",
+            },
+            LexerTokenSnapshot {
+                token_type: 4,
+                channel: 0,
+                start: 6,
+                stop: 7,
+                byte_start: Some(
+                    6,
+                ),
+                byte_stop: Some(
+                    8,
+                ),
+                line: 1,
+                column: 6,
+                text: "ef",
+            },
+            LexerTokenSnapshot {
+                token_type: 5,
+                channel: 0,
+                start: 9,
+                stop: 10,
+                byte_start: Some(
+                    9,
+                ),
+                byte_stop: Some(
+                    11,
+                ),
+                line: 1,
+                column: 9,
+                text: "gh",
+            },
+            LexerTokenSnapshot {
+                token_type: 6,
+                channel: 0,
+                start: 12,
+                stop: 12,
+                byte_start: Some(
+                    12,
+                ),
+                byte_stop: Some(
+                    13,
+                ),
+                line: 1,
+                column: 12,
+                text: "w",
+            },
+            LexerTokenSnapshot {
+                token_type: 8,
+                channel: 1,
+                start: 14,
+                stop: 15,
+                byte_start: Some(
+                    14,
+                ),
+                byte_stop: Some(
+                    16,
+                ),
+                line: 1,
+                column: 14,
+                text: "qp",
+            },
+            LexerTokenSnapshot {
+                token_type: 9,
+                channel: 0,
+                start: 17,
+                stop: 18,
+                byte_start: Some(
+                    17,
+                ),
+                byte_stop: Some(
+                    19,
+                ),
+                line: 1,
+                column: 17,
+                text: "sr",
+            },
+            LexerTokenSnapshot {
+                token_type: 11,
+                channel: 0,
+                start: 20,
+                stop: 21,
+                byte_start: Some(
+                    20,
+                ),
+                byte_stop: Some(
+                    22,
+                ),
+                line: 1,
+                column: 20,
+                text: "ut",
+            },
+            LexerTokenSnapshot {
+                token_type: -1,
+                channel: 0,
+                start: 22,
+                stop: 21,
+                byte_start: Some(
+                    22,
+                ),
+                byte_stop: Some(
+                    22,
+                ),
+                line: 1,
+                column: 22,
+                text: "<EOF>",
+            },
+        ],
+        errors: [],
+        final_mode: 0,
+        mode_stack: [],
+    },
+    LexerStreamSnapshot {
+        tokens: [
+            LexerTokenSnapshot {
+                token_type: 1,
+                channel: 0,
+                start: 0,
+                stop: 0,
+                byte_start: Some(
+                    0,
+                ),
+                byte_stop: Some(
+                    1,
+                ),
+                line: 1,
+                column: 0,
+                text: "a",
+            },
+            LexerTokenSnapshot {
+                token_type: 1,
+                channel: 1,
+                start: 2,
+                stop: 2,
+                byte_start: Some(
+                    2,
+                ),
+                byte_stop: Some(
+                    3,
+                ),
+                line: 1,
+                column: 2,
+                text: "c",
+            },
+            LexerTokenSnapshot {
+                token_type: 1,
+                channel: 0,
+                start: 4,
+                stop: 4,
+                byte_start: Some(
+                    4,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 4,
+                text: "q",
+            },
+            LexerTokenSnapshot {
+                token_type: 10,
+                channel: 1,
+                start: 6,
+                stop: 6,
+                byte_start: Some(
+                    6,
+                ),
+                byte_stop: Some(
+                    7,
+                ),
+                line: 1,
+                column: 6,
+                text: "s",
+            },
+            LexerTokenSnapshot {
+                token_type: 6,
+                channel: 0,
+                start: 8,
+                stop: 9,
+                byte_start: Some(
+                    8,
+                ),
+                byte_stop: Some(
+                    10,
+                ),
+                line: 1,
+                column: 8,
+                text: "uw",
+            },
+            LexerTokenSnapshot {
+                token_type: -1,
+                channel: 0,
+                start: 10,
+                stop: 9,
+                byte_start: Some(
+                    10,
+                ),
+                byte_stop: Some(
+                    10,
+                ),
+                line: 1,
+                column: 10,
+                text: "<EOF>",
+            },
+        ],
+        errors: [],
+        final_mode: 0,
+        mode_stack: [],
+    },
+    LexerStreamSnapshot {
+        tokens: [
+            LexerTokenSnapshot {
+                token_type: 12,
+                channel: 0,
+                start: 0,
+                stop: 5,
+                byte_start: Some(
+                    0,
+                ),
+                byte_stop: Some(
+                    6,
+                ),
+                line: 1,
+                column: 0,
+                text: "((()))",
+            },
+            LexerTokenSnapshot {
+                token_type: 14,
+                channel: 0,
+                start: 6,
+                stop: 6,
+                byte_start: Some(
+                    6,
+                ),
+                byte_stop: Some(
+                    7,
+                ),
+                line: 1,
+                column: 6,
+                text: "w",
+            },
+            LexerTokenSnapshot {
+                token_type: -1,
+                channel: 0,
+                start: 7,
+                stop: 6,
+                byte_start: Some(
+                    7,
+                ),
+                byte_stop: Some(
+                    7,
+                ),
+                line: 1,
+                column: 7,
+                text: "<EOF>",
+            },
+        ],
+        errors: [],
+        final_mode: 1,
+        mode_stack: [
+            0,
+        ],
+    },
+    LexerStreamSnapshot {
+        tokens: [
+            LexerTokenSnapshot {
+                token_type: 13,
+                channel: 0,
+                start: 0,
+                stop: 3,
+                byte_start: Some(
+                    0,
+                ),
+                byte_stop: Some(
+                    4,
+                ),
+                line: 1,
+                column: 0,
+                text: "iiij",
+            },
+            LexerTokenSnapshot {
+                token_type: 14,
+                channel: 0,
+                start: 4,
+                stop: 4,
+                byte_start: Some(
+                    4,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 4,
+                text: "w",
+            },
+            LexerTokenSnapshot {
+                token_type: -1,
+                channel: 0,
+                start: 5,
+                stop: 4,
+                byte_start: Some(
+                    5,
+                ),
+                byte_stop: Some(
+                    5,
+                ),
+                line: 1,
+                column: 5,
+                text: "<EOF>",
+            },
+        ],
+        errors: [],
+        final_mode: 1,
+        mode_stack: [
+            0,
+        ],
+    },
+)

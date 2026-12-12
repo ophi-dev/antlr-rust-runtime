@@ -41,7 +41,7 @@ expression: errors
     ),
     (
         "negative coordinate index",
-        "invalid index value -1: out of range integral type conversion attempted",
+        "invalid index value -1: expected a non-negative integer that fits in usize",
     ),
     (
         "wrong member init type",

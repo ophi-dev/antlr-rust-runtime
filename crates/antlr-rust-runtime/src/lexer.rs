@@ -954,16 +954,6 @@ impl LexerActionTraceList {
         Arc::make_mut(self.0.get_or_insert_with(|| Arc::new(Vec::new())))
     }
 
-    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&LexerActionTrace) -> bool) {
-        let Some(traces) = self.0.as_mut() else {
-            return;
-        };
-        Arc::make_mut(traces).retain(|trace| keep(trace));
-        if traces.is_empty() {
-            self.0 = None;
-        }
-    }
-
     pub(crate) fn len(&self) -> usize {
         self.as_slice().len()
     }
@@ -2120,7 +2110,7 @@ mod tests {
 
         assert_eq!(original.as_slice(), [first]);
         assert_eq!(fork.as_slice(), [first, second]);
-        fork.retain(|_| false);
+        fork.make_mut().clear();
         assert!(fork.as_slice().is_empty());
 
         fn assert_send<T: Send>() {}

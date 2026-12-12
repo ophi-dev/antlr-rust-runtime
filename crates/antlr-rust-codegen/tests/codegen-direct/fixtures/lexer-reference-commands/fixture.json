@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "roots": [
+    "RefCommands.g4"
+  ],
+  "java_antlr": {
+    "version": "4.13.2",
+    "commit": "cc82115a4e7f53d71d9d905caa2c2dfa4da58899",
+    "jar_sha256": "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76",
+    "jdk": "Homebrew OpenJDK 27.0.1.0.3",
+    "java_runtime_version": "27.0.1.0.3",
+    "java_vm_version": "27.0.1.0.3",
+    "exit_status": 0
+  },
+  "files": {
+    "RefCommands.g4": "384a0ee2b194509f1fbdf508a55544b4cfc2defa7f2549d3016c09f74c577330",
+    "RefCommands.interp": "9ea1919a429a3929f7913f68c83c51c3841798d2d14f92771402d7ebe7d770c2",
+    "RefCommands.tokens": "f8948fad4aa85d749900d2b2d412fd86d4f759c1dad9d04c48b44aed6f0e43d0",
+    "oracle/java-antlr.stderr": "83f77b760317cee49b91235f7e2f14920667c1e1d6fcf0b1ea36a7b897657630",
+    "oracle/java-antlr.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "regeneration_command": "tools/grammar-frontend/update-interp-fixtures.sh lexer-reference-commands --antlr-jar target/antlr-cleanroom/tools/antlr-4.13.2-complete.jar --icu-jar target/antlr-cleanroom/tools/icu4j-78.1.jar"
+}

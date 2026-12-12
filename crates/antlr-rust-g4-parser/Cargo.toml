@@ -2,7 +2,6 @@
 categories             = ["development-tools::build-utils", "parser-implementations", "parsing"]
 description            = "ANTLR v4 grammar parser used internally by antlr-rust-codegen"
 edition.workspace      = true
-homepage.workspace     = true
 include                = ["/Cargo.toml", "/README.md", "/src/**"]
 keywords               = ["antlr", "antlr4", "codegen", "grammar", "parser"]
 license.workspace      = true

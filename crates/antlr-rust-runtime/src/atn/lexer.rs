@@ -79,6 +79,9 @@ impl LexerConfig {
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct LexerConfigKey {
+    // Only the outer invocation records actions. Never merge its empty
+    // context with a recursive call at the same state and input position.
+    outermost: bool,
     state: usize,
     position: usize,
     actions: LexerActionTraceList,
@@ -90,6 +93,7 @@ struct LexerConfigKey {
 impl From<&LexerConfig> for LexerConfigKey {
     fn from(config: &LexerConfig) -> Self {
         Self {
+            outermost: config.context == EMPTY_LEXER_CONTEXT,
             state: config.state,
             position: config.position,
             actions: config.actions.clone(),
@@ -167,7 +171,7 @@ where
 
 /// Ordered lexer configurations with graph-structured caller contexts.
 ///
-/// Configurations which differ only by their caller path are behaviorally
+/// Nested configurations which differ only by their caller path are behaviorally
 /// equivalent until a rule stop pops that path, so retaining one config with
 /// the union of those paths avoids materializing every concrete call stack.
 #[derive(Debug, Default)]
@@ -925,7 +929,9 @@ where
             .unwrap_or(INVALID_TOKEN_TYPE);
         lexer.set_type(token_type);
         for trace in accept.actions {
-            if !lexer_action_belongs_to_accept(atn, accept.rule_index, trace.rule_index) {
+            // A referenced rule contributes text but never owns the outer
+            // token's actions, even if it has no token type of its own.
+            if trace.rule_index != accept.rule_index {
                 continue;
             }
             if let Some(action) = atn.lexer_actions().get(trace.action_index) {
@@ -980,27 +986,6 @@ where
         };
         return lexer.emit_or_enqueue_with_stop(sink, stop, text);
     }
-}
-
-/// Reports whether a custom lexer action should fire for the accepted token.
-///
-/// ANTLR treats token-rule references inside another token rule like inlined
-/// matching logic for action ownership: the referenced token rule can help match
-/// text, but its embedded action does not run unless that rule itself accepts
-/// the token. Fragment-rule actions remain eligible because fragments have no
-/// token type of their own.
-pub(super) fn lexer_action_belongs_to_accept(
-    atn: &LexerAtn,
-    accept_rule: usize,
-    action_rule: usize,
-) -> bool {
-    action_rule == accept_rule
-        || atn
-            .rule_to_token_type()
-            .get(action_rule)
-            .copied()
-            .unwrap_or(INVALID_TOKEN_TYPE)
-            == INVALID_TOKEN_TYPE
 }
 
 /// Simulates all lexer paths reachable from the current mode start state and
@@ -2012,18 +1997,23 @@ fn close_config<C, P>(
                 let mut next = config.clone();
                 set_config_state(atn, &mut next, *target);
                 next.passed_non_greedy |= state.non_greedy;
-                if let Some(action_index) = action_index {
+                // Like ANTLR's LexerATNSimulator, record actions only on a
+                // path with no caller. Recursive calls share the outer rule
+                // index, so checking ownership at dispatch alone is insufficient.
+                let outermost = contexts.has_empty_path(config.context);
+                debug_assert_eq!(outermost, config.context == EMPTY_LEXER_CONTEXT);
+                if let Some(action_index) = action_index
+                    && outermost
+                    && next
+                        .alt_rule_index()
+                        .is_none_or(|owner| owner == *rule_index)
+                {
                     let trace = LexerActionTrace {
                         action_index: *action_index,
                         position: config.position,
                         rule_index: *rule_index,
                     };
-                    let keep = next.alt_rule_index().is_none_or(|accept_rule| {
-                        lexer_action_belongs_to_accept(atn, accept_rule, *rule_index)
-                    });
-                    if keep {
-                        append_lexer_action_trace(atn, &mut next.actions, trace);
-                    }
+                    append_lexer_action_trace(atn, &mut next.actions, trace);
                 }
                 close_config(atn, next, contexts, closure, semantic_predicate);
             }

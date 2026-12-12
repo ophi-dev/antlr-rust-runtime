@@ -1110,6 +1110,7 @@ mod tests {
     #[derive(Clone, Copy)]
     enum LexerStrategy<'a> {
         Interpreted,
+        Cached,
         Compiled(&'a CompiledLexerDfa),
     }
 
@@ -1122,6 +1123,9 @@ mod tests {
     impl TokenSource for DirectTokenSource<'_> {
         fn next_token(&mut self, sink: &mut TokenSink<'_>) -> Result<TokenId, TokenStoreError> {
             match self.strategy {
+                LexerStrategy::Cached => {
+                    antlr4_runtime::atn::lexer::next_token(&mut self.base, sink, self.atn)
+                }
                 LexerStrategy::Interpreted => next_token_with_hooks(
                     &mut self.base,
                     sink,
@@ -1163,6 +1167,42 @@ mod tests {
         }
     }
 
+    /// Issue #376: a call contributes text, but only the outer invocation
+    /// executes commands. Compare all backends against the same observations.
+    #[test]
+    #[allow(clippy::disallowed_methods)] // insta assertion macros unwrap internal I/O.
+    fn referenced_rule_commands_are_ignored() {
+        let compilation = assert_lexer_fixture("lexer-reference-commands", "RefCommands");
+        let lexer = lexer_named(&compilation, "RefCommands");
+        let observe = |input: &str| {
+            let stream = lexer_stream(lexer, input, LexerStrategy::Interpreted);
+            for strategy in [LexerStrategy::Cached, LexerStrategy::Compiled(&lexer.dfa)] {
+                assert_eq!(
+                    lexer_stream(lexer, input, strategy),
+                    stream,
+                    "input {input:?}"
+                );
+            }
+            assert!(stream.errors.is_empty());
+            stream
+        };
+
+        let outer = observe("ab cd ef gh w qp sr ut");
+        let direct = observe("a c q s uw");
+        for stream in [&outer, &direct] {
+            assert_eq!(stream.final_mode, 0);
+            assert!(stream.mode_stack.is_empty());
+        }
+        let recursive = observe("((()))w");
+        // The loop can reach the same state in outer and recursive calls.
+        let ambiguous = observe("iiijw");
+        assert_eq!(ambiguous.mode_stack, recursive.mode_stack);
+        insta::assert_debug_snapshot!(
+            "referenced_rule_commands",
+            (outer, direct, recursive, ambiguous)
+        );
+    }
+
     fn assert_lexer_strategies_match(compiled: &super::super::lexer::CompiledLexer, input: &str) {
         let interpreted = lexer_stream(compiled, input, LexerStrategy::Interpreted);
         let accelerated = lexer_stream(compiled, input, LexerStrategy::Compiled(&compiled.dfa));
@@ -1195,6 +1235,11 @@ mod tests {
             strategy,
         };
         let mut stream = CommonTokenStream::try_new(source).expect("token stream should fit");
+        if matches!(strategy, LexerStrategy::Cached) {
+            // Reset the input and modes while retaining the learned DFA.
+            stream.token_source_mut().base.reset();
+            stream.try_refill().expect("cached token stream should fit");
+        }
         let tokens = stream
             .tokens()
             .map(|token| LexerTokenSnapshot {
@@ -1781,6 +1826,7 @@ mod tests {
                     result
                 };
                 match *strategy {
+                    LexerStrategy::Cached => unreachable!("action hooks disable the learned DFA"),
                     LexerStrategy::Interpreted => next_token_with_hooks(
                         base,
                         sink,

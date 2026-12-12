@@ -2,5 +2,5 @@
 1286e542499e4480b3ab5ff60e4a4a7faf21134ca4c4f8f1f468f30095fa25cb  third_party/antlr-v4-grammar/ANTLRv4Parser.g4
 c7114545a75ab294215819962e92e570383dc830fd5768463dab04e6733bcb80  third_party/antlr-v4-grammar/predefined.tokens
 5803594bd2c8dd2d5180f1ca08fc70dfc80308479d18a7c4a1b743fa523b55ec  third_party/antlr-v4-grammar/antlr-v4.toml
-4c2837fae70fddb3778656427fffe808bb7a2e0c2ed725a50bd1784be38fb45d  crates/antlr-rust-g4-parser/src/generated/antlr_v4_lexer.rs
+1a8a678c9815f1e76a59d3b6cbe8f37bd2e1bc6c2934b4ab0182d637b560737f  crates/antlr-rust-g4-parser/src/generated/antlr_v4_lexer.rs
 078c599119c7540ba13aff2935b05cf81a40633c3575d8359786a6fe18d46d5b  crates/antlr-rust-g4-parser/src/generated/antlr_v4_parser.rs

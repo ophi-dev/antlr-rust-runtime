@@ -28,8 +28,7 @@ use memchr::{memchr, memchr2, memchr3};
 use crate::atn::ascii_range::AsciiRangeClass;
 use crate::atn::ascii_range::{self, AsciiRanges};
 use crate::atn::lexer::{
-    LexerConfig, best_accept, epsilon_closure, lexer_action_belongs_to_accept, prune_after_accepts,
-    set_config_state,
+    LexerConfig, best_accept, epsilon_closure, prune_after_accepts, set_config_state,
 };
 use crate::atn::{LexerAtn, LexerTransition};
 use crate::int_stream::EOF;
@@ -751,8 +750,8 @@ fn escape_row_is_searchable(row: &[CompiledLexerEscapeRange]) -> bool {
 }
 
 /// Version tag guarding embedded tables against format or construction-semantic
-/// drift.
-const SERIALIZED_TAG: u32 = 0x4C58_4407;
+/// drift. Version 8 excludes actions from nested rule invocations.
+const SERIALIZED_TAG: u32 = 0x4C58_4408;
 
 /// Cursor over a serialized DFA stream.
 struct SerializedReader<'a> {
@@ -1199,38 +1198,12 @@ fn closed_configs(
     if closure.has_semantic_context {
         return None;
     }
-    if closure
-        .configs
-        .iter()
-        .any(|config| has_recursive_context(config, &build.contexts))
-    {
+    if closure.configs.iter().any(|config| {
+        config.actions.len() > MAX_ACTION_TRACES || has_recursive_context(config, &build.contexts)
+    }) {
         return None;
     }
-    let mut configs = closure.configs;
-    for config in &mut configs {
-        prune_dead_action_traces(atn, config);
-        if config.actions.len() > MAX_ACTION_TRACES {
-            return None;
-        }
-    }
-    Some(prune_after_accepts(atn, configs))
-}
-
-/// Drops action traces the accept-time dispatcher would suppress anyway.
-///
-/// The interpreter keeps traces of every action transition it crosses and
-/// filters them per accept with `lexer_action_belongs_to_accept`; a token
-/// rule referenced from another rule leaves traces that can never fire (its
-/// commands belong to itself, not the enclosing rule). Carrying them into
-/// DFA-state identity would mint a fresh state per input offset — rules that
-/// loop over comment/whitespace references would never determinize.
-fn prune_dead_action_traces(atn: &LexerAtn, config: &mut LexerConfig) {
-    let Some(accept_rule) = config.alt_rule_index() else {
-        return;
-    };
-    config
-        .actions
-        .retain(|trace| lexer_action_belongs_to_accept(atn, accept_rule, trace.rule_index));
+    Some(prune_after_accepts(atn, closure.configs))
 }
 
 /// Copies one arena context into a continuation-local topological table.
