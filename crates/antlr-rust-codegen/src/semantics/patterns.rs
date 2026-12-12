@@ -671,8 +671,10 @@ fn parse_usize_field(name: &str, value: &TomlValue) -> io::Result<usize> {
             toml_value_kind(value)
         )));
     };
-    usize::try_from(*value).map_err(|error| {
-        invalid_semantic_pattern(format!("invalid {name} value {value}: {error}"))
+    usize::try_from(*value).map_err(|_| {
+        invalid_semantic_pattern(format!(
+            "invalid {name} value {value}: expected a non-negative integer that fits in usize"
+        ))
     })
 }
 
