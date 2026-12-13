@@ -13,7 +13,7 @@ version      = "0.0.0"
 antlr-rust-g4-parser   = { path = "../crates/antlr-rust-g4-parser" }
 antlr-rust-toml-parser = { path = "../crates/antlr-rust-toml-parser" }
 antlr4_runtime         = { package = "antlr-rust-runtime", path = "../crates/antlr-rust-runtime" }
-divan                  = { version = "5.0.1", package = "codspeed-divan-compat" }
+divan                  = { version = "6.0.0", package = "codspeed-divan-compat" }
 
 [[bench]]
 harness = false
