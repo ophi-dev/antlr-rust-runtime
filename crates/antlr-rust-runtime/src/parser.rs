@@ -920,9 +920,9 @@ where
     /// Token at an absolute buffered index, including hidden/custom channels.
     ///
     /// Unlike [`Self::lt`], this does not apply the token stream's channel
-    /// filter and does not move its cursor. It is intended for semantic helpers
-    /// such as automatic-semicolon-insertion checks that inspect trivia
-    /// immediately before the current visible token.
+    /// filter and does not move its cursor. For adjacent trivia, use
+    /// [`Self::hidden_tokens_to_left`] or [`Self::hidden_tokens_to_right`]
+    /// to avoid index arithmetic and requesting additional lexer diagnostics.
     pub fn token_at(&self, index: usize) -> Option<TokenView<'_>> {
         self.input.get(index)
     }

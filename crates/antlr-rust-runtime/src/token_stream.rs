@@ -257,6 +257,7 @@ where
         let end = if index < self.source_token_count {
             index
         } else {
+            // An invalid anchor has no neighbors. Scan the empty prefix.
             0
         };
         let start = self
@@ -728,28 +729,36 @@ mod tests {
 
     #[test]
     fn source_errors_remain_hidden_until_their_token_is_requested() {
+        let trivia_error = TokenSourceError::new(1, 2, "token recognition error at: '?'");
         let suffix_error = TokenSourceError::new(1, 4, "token recognition error at: '@'");
         let mut stream = CommonTokenStream::new(ErrorTokenSource {
             tokens: [
                 (TokenSpec::explicit(1, "x"), Vec::new()),
                 (TokenSpec::explicit(2, "y"), Vec::new()),
-                (TokenSpec::eof(3, 3, 1, 3), vec![suffix_error.clone()]),
+                (
+                    TokenSpec::explicit(3, " ").with_channel(HIDDEN_CHANNEL),
+                    vec![trivia_error.clone()],
+                ),
+                (TokenSpec::eof(5, 5, 1, 5), vec![suffix_error.clone()]),
             ]
             .into(),
             pending_errors: Vec::new(),
             index: 0,
         });
 
-        assert_eq!(stream.number_of_source_errors(), 1);
-        assert!(stream.hidden_tokens_to_right(1, None).next().is_none());
-        assert!(stream.hidden_tokens_to_left(2, None).next().is_none());
+        assert_eq!(stream.number_of_source_errors(), 2);
+        assert!(stream.hidden_tokens_to_right(1, None).next().is_some());
+        assert!(stream.drain_source_errors().is_empty());
+        assert!(stream.hidden_tokens_to_left(3, None).next().is_some());
         assert!(stream.drain_source_errors().is_empty());
         assert_eq!(stream.token_type_at_index(1), 2);
         assert!(stream.drain_source_errors().is_empty());
 
-        assert_eq!(stream.token_type_at_index(2), TOKEN_EOF);
+        assert_eq!(stream.token_type_at_index(2), 3);
+        assert_eq!(stream.drain_source_errors(), vec![trivia_error]);
+        assert_eq!(stream.token_type_at_index(3), TOKEN_EOF);
         assert_eq!(stream.drain_source_errors(), vec![suffix_error]);
-        assert_eq!(stream.number_of_source_errors(), 1);
+        assert_eq!(stream.number_of_source_errors(), 2);
 
         stream.refill();
         assert_eq!(stream.number_of_source_errors(), 0);
