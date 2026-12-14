@@ -87,7 +87,7 @@ jobs:
             tests/antlr-rust-runtime-testsuite/src
 
   msrv:
-    name: Rust 1.95
+    name: Rust 1.95 (runtime and parsers)
     runs-on: ubuntu-latest
 
     steps:
@@ -99,5 +99,23 @@ jobs:
       - name: Install Rust 1.95
         run: rustup toolchain install 1.95 --profile minimal --no-self-update
 
-      - name: Check workspace at MSRV
-        run: cargo +1.95 check --locked --workspace --all-targets --all-features
+      - name: Check runtime and parsers at MSRV
+        run: |
+          cargo +1.95 check --locked --workspace --all-targets --all-features \
+            --exclude antlr-rust-codegen --exclude antlr-rust-runtime-testsuite
+
+  codegen-msrv:
+    name: Rust 1.96 (workspace)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust 1.96
+        run: rustup toolchain install 1.96 --profile minimal --no-self-update
+
+      - name: Check workspace at generator MSRV
+        run: cargo +1.96 check --locked --workspace --all-targets --all-features

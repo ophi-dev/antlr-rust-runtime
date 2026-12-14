@@ -55,8 +55,8 @@ jobs:
 
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
+          rustup toolchain install 1.96.0 --profile minimal
+          rustup default 1.96.0
 
       - name: Install Python benchmark dependencies
         run: python -m pip install -r head/tools/parse-bench/requirements.txt
