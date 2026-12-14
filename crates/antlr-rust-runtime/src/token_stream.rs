@@ -30,6 +30,10 @@ pub struct CommonTokenStream<S> {
 
 const UNKNOWN_NEXT_VISIBLE: usize = usize::MAX;
 
+fn hidden_boundary(token: TokenView<'_>) -> bool {
+    token.channel() == DEFAULT_CHANNEL || token.token_type() == TOKEN_EOF
+}
+
 fn buffer_token_source<S>(
     source: &mut S,
 ) -> Result<(TokenStore, Vec<BufferedSourceError>), TokenStoreError>
@@ -229,7 +233,58 @@ where
     /// Iterates borrowing views of the original buffered token sequence.
     pub fn tokens(&self) -> TokenIter<'_> {
         self.note_requested_count(self.source_token_count);
-        self.store.iter_prefix(self.source_token_count)
+        self.store.iter_range(0..self.source_token_count)
+    }
+
+    /// Borrows the off-default-channel tokens immediately before an absolute
+    /// source token index, in source order. Use `.next_back()` for the nearest.
+    ///
+    /// The run ends at the previous default-channel token or the start of input,
+    /// regardless of the stream's lookahead channel. `None` selects the whole
+    /// run. `Some(channel)` filters it without crossing a boundary.
+    ///
+    /// An EOF index includes trailing trivia. Invalid indices and parser
+    /// insertions yield an empty iterator. Neither direction moves the cursor
+    /// or requests additional lexer diagnostics.
+    pub fn hidden_tokens_to_left(
+        &self,
+        index: usize,
+        channel: Option<i32>,
+    ) -> impl DoubleEndedIterator<Item = TokenView<'_>> {
+        // Inspect the store directly so even the boundary probe is invisible
+        // to the stream's requested-token accounting.
+        let end = if index < self.source_token_count {
+            index
+        } else {
+            0
+        };
+        let start = self
+            .store
+            .iter_range(0..end)
+            .rposition(hidden_boundary)
+            .map_or(0, |previous| previous + 1);
+        self.store
+            .iter_range(start..end)
+            .filter(move |token| channel.is_none_or(|selected| token.channel() == selected))
+    }
+
+    /// Like [`Self::hidden_tokens_to_left`], but borrows the run immediately
+    /// after `index`, stopping before the next default-channel token or EOF.
+    /// Results are in source order, with the nearest matching token first.
+    pub fn hidden_tokens_to_right(
+        &self,
+        index: usize,
+        channel: Option<i32>,
+    ) -> impl DoubleEndedIterator<Item = TokenView<'_>> {
+        let start = index.saturating_add(1).min(self.source_token_count);
+        let end = self
+            .store
+            .iter_range(start..self.source_token_count)
+            .position(hidden_boundary)
+            .map_or(self.source_token_count, |offset| start + offset);
+        self.store
+            .iter_range(start..end)
+            .filter(move |token| channel.is_none_or(|selected| token.channel() == selected))
     }
 
     pub const fn token_count(&self) -> usize {
@@ -563,6 +618,79 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::disallowed_methods)] // insta assertion macros unwrap internal I/O.
+    fn hidden_tokens_follow_default_boundaries_and_preserve_source_order() {
+        const COMMENTS: i32 = 2;
+        let stream = CommonTokenStream::with_channel(
+            source(vec![
+                TokenSpec::explicit(1, "/*doc*/").with_channel(COMMENTS),
+                TokenSpec::explicit(2, " ").with_channel(HIDDEN_CHANNEL),
+                TokenSpec::explicit(3, "a"),
+                TokenSpec::explicit(2, " ").with_channel(HIDDEN_CHANNEL),
+                TokenSpec::explicit(1, "/*mid*/").with_channel(COMMENTS),
+                TokenSpec::explicit(2, "\n").with_channel(HIDDEN_CHANNEL),
+                TokenSpec::explicit(3, "b"),
+                TokenSpec::explicit(3, "c"),
+                TokenSpec::explicit(1, "/*end*/").with_channel(COMMENTS),
+                TokenSpec::eof(9, 9, 1, 9),
+            ]),
+            COMMENTS,
+        );
+        let cursor = stream.index();
+        let runs = (0..stream.token_count())
+            .map(|index| {
+                let left = stream
+                    .hidden_tokens_to_left(index, None)
+                    .map(|token| token.text_or_empty())
+                    .collect::<Vec<_>>();
+                let right = stream
+                    .hidden_tokens_to_right(index, None)
+                    .map(|token| token.text_or_empty())
+                    .collect::<Vec<_>>();
+                (index, left, right)
+            })
+            .collect::<Vec<_>>();
+        insta::assert_compact_debug_snapshot!("adjacent_hidden_tokens", runs);
+        let mut spaces = stream.hidden_tokens_to_left(6, Some(HIDDEN_CHANNEL));
+        insta::assert_snapshot!(spaces.next_back().expect("last space").token_id().index(), @"5");
+        insta::assert_snapshot!(spaces.next().expect("first space").token_id().index(), @"3");
+        assert!(spaces.next().is_none());
+        let comments = stream
+            .hidden_tokens_to_right(2, Some(COMMENTS))
+            .map(|token| token.text_or_empty())
+            .collect::<String>();
+        insta::assert_snapshot!(comments, @"/*mid*/");
+        assert!(
+            stream
+                .hidden_tokens_to_left(6, Some(DEFAULT_CHANNEL))
+                .next()
+                .is_none()
+        );
+        assert_eq!(stream.index(), cursor);
+    }
+
+    #[test]
+    fn hidden_tokens_exclude_insertions_and_invalid_anchors() {
+        let mut stream = CommonTokenStream::new(source(vec![
+            TokenSpec::explicit(1, " ").with_channel(HIDDEN_CHANNEL),
+            TokenSpec::eof(1, 1, 1, 1),
+        ]));
+        let inserted = stream
+            .insert(TokenSpec::explicit(2, "missing").with_channel(HIDDEN_CHANNEL))
+            .expect("inserted token should fit");
+        assert!(
+            stream
+                .hidden_tokens_to_left(1, None)
+                .eq(stream.tokens().take(1))
+        );
+        assert!(stream.hidden_tokens_to_right(1, None).next().is_none());
+        for index in [inserted.index(), usize::MAX] {
+            assert!(stream.hidden_tokens_to_left(index, None).next().is_none());
+            assert!(stream.hidden_tokens_to_right(index, None).next().is_none());
+        }
+    }
+
+    #[test]
     fn text_returns_empty_when_start_is_past_buffer() {
         let stream = CommonTokenStream::new(source(vec![
             TokenSpec::explicit(1, "a"),
@@ -606,6 +734,8 @@ mod tests {
         });
 
         assert_eq!(stream.number_of_source_errors(), 1);
+        assert!(stream.hidden_tokens_to_right(1, None).next().is_none());
+        assert!(stream.hidden_tokens_to_left(2, None).next().is_none());
         assert!(stream.drain_source_errors().is_empty());
         assert_eq!(stream.token_type_at_index(1), 2);
         assert!(stream.drain_source_errors().is_empty());
