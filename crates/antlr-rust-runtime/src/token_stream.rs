@@ -242,6 +242,7 @@ where
     /// The run ends at the previous default-channel token or the start of input,
     /// regardless of the stream's lookahead channel. `None` selects the whole
     /// run. `Some(channel)` filters it without crossing a boundary.
+    /// `Some(DEFAULT_CHANNEL)` always yields an empty iterator in both directions.
     ///
     /// An EOF index includes trailing trivia. Invalid indices and parser
     /// insertions yield an empty iterator. Neither direction moves the cursor
@@ -663,6 +664,12 @@ mod tests {
         assert!(
             stream
                 .hidden_tokens_to_left(6, Some(DEFAULT_CHANNEL))
+                .next()
+                .is_none()
+        );
+        assert!(
+            stream
+                .hidden_tokens_to_right(2, Some(DEFAULT_CHANNEL))
                 .next()
                 .is_none()
         );

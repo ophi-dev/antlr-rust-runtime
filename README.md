@@ -535,18 +535,21 @@ buffering returns `TokenStoreError`; construct the lexer and use
 ### Reading comments and whitespace
 
 Use `hidden_tokens_to_left` and `hidden_tokens_to_right` on a
-`CommonTokenStream` or inside a `ParserSemCtx` hook. For example, a predicate
-can inspect comments before the current token without copying their text.
+`CommonTokenStream` or inside a `ParserSemCtx` hook. A predicate can inspect
+comments before the current token without copying their text.
 
 ```rust
-let index = ctx.input_index();
-for token in ctx.hidden_tokens_to_left(index, Some(CHANNEL_COMMENTS)) {
-    println!("{}", token.text_or_empty());
+use antlr4_runtime::{ParserSemCtx, TokenSource};
+
+fn has_doc_comment<S: TokenSource>(ctx: &ParserSemCtx<'_, S>, comments: i32) -> bool {
+    ctx.hidden_tokens_to_left(ctx.input_index(), Some(comments))
+        .any(|token| token.text_or_empty().starts_with("/**"))
 }
 ```
 
-Use the channel constant from your generated lexer, or pass `None` to include
-all non-default channels. Each iterator yields borrowed views in source order
+Pass the generated lexer's comment channel constant to `has_doc_comment`.
+To include all non-default channels, use `None` in place of `Some(comments)`.
+Each iterator yields borrowed views in source order
 up to the neighboring default-channel token or input boundary. Use
 `.next_back()` on the left iterator for the closest match. Leading comments
 belong to the run before the first visible token, and trailing comments are
