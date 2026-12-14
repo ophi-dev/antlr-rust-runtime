@@ -532,6 +532,30 @@ Use `lex_stream` to supply a named `InputStream`, `ByteStream`, or custom
 buffering returns `TokenStoreError`; construct the lexer and use
 `CommonTokenStream::try_new` when that error must be handled.
 
+### Reading comments and whitespace
+
+Use `hidden_tokens_to_left` and `hidden_tokens_to_right` on a
+`CommonTokenStream` or inside a `ParserSemCtx` hook. A predicate can inspect
+comments before the current token without copying their text.
+
+```rust
+use antlr4_runtime::{ParserSemCtx, TokenSource};
+
+fn has_doc_comment<S: TokenSource>(ctx: &ParserSemCtx<'_, S>, comments: i32) -> bool {
+    ctx.hidden_tokens_to_left(ctx.input_index(), Some(comments))
+        .any(|token| token.text_or_empty().starts_with("/**"))
+}
+```
+
+Pass the generated lexer's comment channel constant to `has_doc_comment`.
+To include all non-default channels, use `None` in place of `Some(comments)`.
+Each iterator yields borrowed views in source order
+up to the neighboring default-channel token or input boundary. Use
+`.next_back()` on the left iterator for the closest match. Leading comments
+belong to the run before the first visible token, and trailing comments are
+available to the left of EOF. Lexer rules using `-> skip` leave no token to
+inspect.
+
 ### Reusing Recognizers
 
 Generated recognizers can be re-fed without reconstructing the lexer or parser.

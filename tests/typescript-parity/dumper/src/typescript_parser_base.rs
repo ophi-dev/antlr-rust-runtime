@@ -11,59 +11,39 @@ use crate::generated::type_script_parser::{
 pub struct TypeScriptParserBase;
 
 impl TypeScriptParserBase {
-    fn raw_token<S>(ctx: &mut ParserSemCtx<'_, S>, index: usize) -> Option<(i32, i32, String)>
+    fn has_line_terminator_ahead<S>(ctx: &ParserSemCtx<'_, S>) -> bool
     where
         S: TokenSource,
     {
-        ctx.token_at(index).map(|token| {
-            (
-                token.channel(),
-                token.token_type(),
-                token.text_or_empty().to_owned(),
-            )
-        })
-    }
-
-    fn has_line_terminator_ahead<S>(ctx: &mut ParserSemCtx<'_, S>) -> bool
-    where
-        S: TokenSource,
-    {
-        let current = ctx.input_index();
-        let Some(previous) = current.checked_sub(1) else {
+        // Include custom channels so the guard checks the immediate neighbor.
+        // If it's whitespace, upstream reads one more token without a channel check.
+        let mut left = ctx.hidden_tokens_to_left(ctx.input_index(), None);
+        let Some(mut token) = left.next_back() else {
             return false;
         };
-        let Some((channel, mut token_type, mut text)) = Self::raw_token(ctx, previous) else {
-            return false;
-        };
-        if channel != HIDDEN_CHANNEL {
+        if token.channel() != HIDDEN_CHANNEL {
             return false;
         }
-        if token_type == LINE_TERMINATOR {
-            return true;
-        }
-        if token_type == WHITE_SPACES {
-            let Some(before_whitespace) = previous.checked_sub(1) else {
+        if token.token_type() == WHITE_SPACES {
+            let Some(previous) = left.next_back() else {
                 return false;
             };
-            let Some((_, next_type, next_text)) = Self::raw_token(ctx, before_whitespace) else {
-                return false;
-            };
-            token_type = next_type;
-            text = next_text;
+            token = previous;
         }
-        token_type == LINE_TERMINATOR
-            || (token_type == MULTI_LINE_COMMENT && (text.contains('\r') || text.contains('\n')))
+        token.token_type() == LINE_TERMINATOR
+            || (token.token_type() == MULTI_LINE_COMMENT
+                && token.text_or_empty().contains(['\r', '\n']))
     }
 
-    fn immediate_hidden_token_is<S>(ctx: &mut ParserSemCtx<'_, S>, token_type: i32) -> bool
+    fn immediate_hidden_token_is<S>(ctx: &ParserSemCtx<'_, S>, token_type: i32) -> bool
     where
         S: TokenSource,
     {
-        let Some(previous) = ctx.input_index().checked_sub(1) else {
-            return false;
-        };
-        Self::raw_token(ctx, previous)
-            .is_some_and(|(channel, actual, _)| channel == HIDDEN_CHANNEL && actual == token_type)
+        ctx.hidden_tokens_to_left(ctx.input_index(), None)
+            .next_back()
+            .is_some_and(|token| {
+                token.channel() == HIDDEN_CHANNEL && token.token_type() == token_type
+            })
     }
 }
 

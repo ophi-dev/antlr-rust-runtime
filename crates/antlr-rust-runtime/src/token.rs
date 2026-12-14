@@ -357,18 +357,18 @@ impl TokenStore {
 
     /// Iterates borrowing views of every stored token in [`TokenId`] order.
     pub fn iter(&self) -> TokenIter<'_> {
-        self.iter_prefix(self.len())
+        self.iter_range(0..self.len())
     }
 
-    pub(crate) fn iter_prefix(&self, stop: usize) -> TokenIter<'_> {
+    pub(crate) fn iter_range(&self, range: Range<usize>) -> TokenIter<'_> {
         assert!(
-            stop <= self.len(),
-            "token iterator prefix exceeds store length"
+            range.start <= range.end && range.end <= self.len(),
+            "invalid token iterator range"
         );
         TokenIter {
             store: self,
-            next: 0,
-            stop,
+            next: range.start,
+            stop: range.end,
         }
     }
 

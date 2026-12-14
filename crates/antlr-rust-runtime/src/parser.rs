@@ -920,11 +920,31 @@ where
     /// Token at an absolute buffered index, including hidden/custom channels.
     ///
     /// Unlike [`Self::lt`], this does not apply the token stream's channel
-    /// filter and does not move its cursor. It is intended for semantic helpers
-    /// such as automatic-semicolon-insertion checks that inspect trivia
-    /// immediately before the current visible token.
+    /// filter and does not move its cursor. For adjacent trivia, use
+    /// [`Self::hidden_tokens_to_left`] or [`Self::hidden_tokens_to_right`]
+    /// to avoid index arithmetic and requesting additional lexer diagnostics.
     pub fn token_at(&self, index: usize) -> Option<TokenView<'_>> {
         self.input.get(index)
+    }
+
+    /// Borrows trivia before an absolute token index without moving the parser.
+    /// See [`CommonTokenStream::hidden_tokens_to_left`] for channel selection.
+    pub fn hidden_tokens_to_left(
+        &self,
+        index: usize,
+        channel: Option<i32>,
+    ) -> impl DoubleEndedIterator<Item = TokenView<'_>> {
+        self.input.hidden_tokens_to_left(index, channel)
+    }
+
+    /// Borrows trivia after an absolute token index without moving the parser.
+    /// See [`CommonTokenStream::hidden_tokens_to_right`] for channel selection.
+    pub fn hidden_tokens_to_right(
+        &self,
+        index: usize,
+        channel: Option<i32>,
+    ) -> impl DoubleEndedIterator<Item = TokenView<'_>> {
+        self.input.hidden_tokens_to_right(index, channel)
     }
 
     /// Current generated rule context, when a generated rule predicate supplied
@@ -20330,6 +20350,56 @@ mod tests {
             vec![(0, 0, 0, Some("x".to_owned()))]
         );
         assert_eq!(parser.fast_predicate_cache.get(&(0, 0, 0)), Some(&true));
+    }
+
+    #[test]
+    fn semantic_hook_reads_hidden_tokens_around_current_input() {
+        #[derive(Debug, Default)]
+        struct TriviaHooks {
+            matched: bool,
+        }
+
+        impl SemanticHooks for TriviaHooks {
+            fn sempred<S: TokenSource>(
+                &mut self,
+                ctx: &mut ParserSemCtx<'_, S>,
+                _rule_index: usize,
+                _pred_index: usize,
+            ) -> Option<bool> {
+                let index = ctx.input_index();
+                self.matched = ctx
+                    .hidden_tokens_to_left(index, Some(HIDDEN_CHANNEL))
+                    .next_back()
+                    .is_some_and(|token| token.text() == Some("before"))
+                    && ctx
+                        .hidden_tokens_to_right(index, None)
+                        .next()
+                        .is_some_and(|token| token.text() == Some("after"));
+                assert_eq!(ctx.input_index(), index);
+                Some(self.matched)
+            }
+        }
+
+        let mut parser = mini_parser_with_hooks(
+            vec![
+                TestToken::new(1).with_text("x"),
+                TestToken::new(3)
+                    .with_text("before")
+                    .with_channel(HIDDEN_CHANNEL),
+                TestToken::new(2).with_text("y"),
+                TestToken::new(4).with_text("after").with_channel(2),
+                TestToken::eof("parser-test", 4, 1, 4),
+            ],
+            TriviaHooks::default(),
+        );
+        parser
+            .parse_atn_rule_with_runtime_options(
+                &predicate_after_token_atn(),
+                0,
+                ParserRuntimeOptions::default(),
+            )
+            .expect("predicate should see both neighboring tokens");
+        assert!(parser.semantic_hooks.matched);
     }
 
     #[test]
