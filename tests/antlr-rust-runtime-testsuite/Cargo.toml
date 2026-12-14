@@ -2,7 +2,7 @@
 name = "antlr-rust-runtime-testsuite"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.96"
 description = "Integration-test harness for the ANTLR upstream runtime conformance suite"
 repository.workspace = true
 license.workspace = true

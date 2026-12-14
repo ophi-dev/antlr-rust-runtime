@@ -30,7 +30,8 @@ ANTLR's.
 ### 2. Install the Rust ANTLR runtime tools
 
 Each ANTLR target language needs a runtime package used by generated parsers.
-For Rust projects, add the runtime crate:
+The runtime and parser crates support Rust 1.95. Building the generator,
+including as a build dependency, requires Rust 1.96 or newer.
 
 <!-- x-release-please-start-version -->
 

@@ -7,7 +7,7 @@ Python, C#, C++, Java, and JavaScript targets.
 
 ## Prerequisites
 
-- Rust 1.95 or newer
+- Rust 1.96 or newer to build the generator
 - `antlr/grammars-v4` at the pinned parity commit
 - Java 17 and ANTLR 4.13.2 only when running the Python parity proof
 

@@ -3,6 +3,9 @@
 Rust library and `antlr4-rust-gen` command for compiling ANTLR v4 grammars
 into source compatible with `antlr-rust-runtime`.
 
+The generator requires Rust 1.96 or newer. Projects using only the runtime
+and already generated parsers can use Rust 1.95.
+
 Use it from a build script:
 
 ```toml
