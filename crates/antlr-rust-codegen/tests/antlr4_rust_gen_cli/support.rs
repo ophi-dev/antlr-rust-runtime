@@ -76,15 +76,18 @@ pub(super) fn run_generated_project(
 ) -> Output {
     let project = temp_dir.join("compile-generated");
     let source = project.join("src");
-    let uses_insta = test_source.contains("insta");
-    let dev_dependencies = if uses_insta {
-        // Keep this exact pin aligned with Cargo.lock so offline temp crates reuse
-        // the workspace's cached Insta version.
-        "\n[dev-dependencies]\ninsta = { version = \"=1.48.0\", default-features = false }\n"
+    fs::create_dir_all(&source).expect("generated-module check should be writable");
+    let dev_dependencies = if test_source.contains("insta::") {
+        // Offline snapshot tests need the same Insta version the workspace cached.
+        fs::copy(
+            workspace_root().join("Cargo.lock"),
+            project.join("Cargo.lock"),
+        )
+        .expect("generated project should reuse the workspace lockfile");
+        "\n[dev-dependencies]\ninsta = { version = \"1\", default-features = false }\n"
     } else {
         ""
     };
-    fs::create_dir_all(&source).expect("generated-module check should be writable");
     fs::write(
         project.join("Cargo.toml"),
         format!(
