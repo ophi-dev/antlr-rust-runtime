@@ -53,11 +53,11 @@ rustpython-pylib = { version = "0.6.0", features = ["freeze-stdlib"] }
 # RustPython 0.6.0 expects the 0.16.5 AST. Its caret requirements also
 # allow 0.16.10, which changed ExprCompare and FStringValue. Pin the family
 # here so cargo install and downstream builds work without our Cargo.lock.
-rustpython-ruff_python_ast = "=0.16.10"
-rustpython-ruff_python_parser = "=0.16.10"
-rustpython-ruff_python_trivia = "=0.16.10"
-rustpython-ruff_source_file = "=0.16.10"
-rustpython-ruff_text_size = "=0.16.10"
+rustpython-ruff_python_ast = "=0.16.5"
+rustpython-ruff_python_parser = "=0.16.5"
+rustpython-ruff_python_trivia = "=0.16.5"
+rustpython-ruff_source_file = "=0.16.5"
+rustpython-ruff_text_size = "=0.16.5"
 rustpython-vm = { version = "0.6.0", default-features = false, features = [
     "compiler",
     "freeze-stdlib",

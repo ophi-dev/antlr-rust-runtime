@@ -9,6 +9,13 @@
       "matchPackageNames": ["rustpython", "rustpython-*"],
       "groupName": "RustPython",
       "separateMajorMinor": false
+    },
+    {
+      "description": "Keep RustPython 0.6.0's Ruff AST compatibility pins until RustPython is upgraded.",
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["rustpython-ruff_*"],
+      "matchCurrentValue": "=0.16.5",
+      "enabled": false
     }
   ]
 }
