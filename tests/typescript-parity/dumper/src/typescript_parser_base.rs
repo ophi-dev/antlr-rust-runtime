@@ -15,8 +15,8 @@ impl TypeScriptParserBase {
     where
         S: TokenSource,
     {
-        // Match the upstream predicate: inspect the immediate neighbor and
-        // skip at most one whitespace token, never a custom-channel token.
+        // Include custom channels so the guard checks the immediate neighbor.
+        // If it's whitespace, upstream reads one more token without a channel check.
         let mut left = ctx.hidden_tokens_to_left(ctx.input_index(), None);
         let Some(mut token) = left.next_back() else {
             return false;
