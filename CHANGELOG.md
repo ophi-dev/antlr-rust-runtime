@@ -12,6 +12,28 @@
   the ANTLR-style `-listener`, `-no-listener`, `-visitor`, and `-no-visitor`
   spellings. Use the corresponding double-dash options.
 
+## [0.35.0](https://github.com/ophi-dev/antlr-rust-runtime/compare/v0.34.0...v0.35.0) (2026-12-26)
+
+
+### Features
+
+* **codegen:** inline trivial pure parser rules before ATN construction ([#352](https://github.com/ophi-dev/antlr-rust-runtime/issues/352)) ([5caa7d3](https://github.com/ophi-dev/antlr-rust-runtime/commit/5caa7d3e3910c157410dd2b3a902202bf4cad5cc))
+* **codegen:** make catch/finally and named action sections accountable ([#361](https://github.com/ophi-dev/antlr-rust-runtime/issues/361)) ([e780675](https://github.com/ophi-dev/antlr-rust-runtime/commit/e7806758c9fa7dcebf876f05b5c4d7a6da011252))
+* **runtime:** borrow hidden tokens adjacent to a source token ([#392](https://github.com/ophi-dev/antlr-rust-runtime/issues/392)) ([4268655](https://github.com/ophi-dev/antlr-rust-runtime/commit/4268655f03269edf9bb9337c6d9f0506253edd69))
+
+
+### Bug Fixes
+
+* **deps:** preserve RustPython 0.6 Ruff compatibility pins ([#393](https://github.com/ophi-dev/antlr-rust-runtime/issues/393)) ([a7d5bd2](https://github.com/ophi-dev/antlr-rust-runtime/commit/a7d5bd2c0a88703fd45c78111d9b71dcd9f6b1a8))
+* **deps:** update rust crate divan to v6 ([#391](https://github.com/ophi-dev/antlr-rust-runtime/issues/391)) ([bdb874a](https://github.com/ophi-dev/antlr-rust-runtime/commit/bdb874a4c1df01d59e25d1c301ec0b62d1b4be9d))
+* **deps:** update rustpython to 0.6.0 ([#388](https://github.com/ophi-dev/antlr-rust-runtime/issues/388)) ([677680b](https://github.com/ophi-dev/antlr-rust-runtime/commit/677680b6fb75f29f6138254f151a9e8497691854))
+* **runtime:** ignore lexer commands in referenced rules ([#378](https://github.com/ophi-dev/antlr-rust-runtime/issues/378)) ([3f6ed17](https://github.com/ophi-dev/antlr-rust-runtime/commit/3f6ed17266bcf736c915b37cbcdd9601dcf9d82c)), refs [#376](https://github.com/ophi-dev/antlr-rust-runtime/issues/376)
+
+
+### Performance Improvements
+
+* **codegen:** encode generated data tables as compact blobs ([#360](https://github.com/ophi-dev/antlr-rust-runtime/issues/360)) ([a056c71](https://github.com/ophi-dev/antlr-rust-runtime/commit/a056c71869ac557efa811eb888c1238d167c2ac9))
+
 ## [0.34.0](https://github.com/ophi-dev/antlr-rust-runtime/compare/v0.33.1...v0.34.0) (2026-08-17)
 
 
